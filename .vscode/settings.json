@@ -1,0 +1,25 @@
+{
+    "fortran.linter.includePaths": [
+        "${workspaceFolder}/include",
+        "${workspaceFolder}"
+    ],
+    "fortran.fortls.disabled": false,
+    "fortran.fortls.configure": "${workspaceFolder/fortls.config.json",
+    "[FortranFreeForm]": {
+        "editor.insertSpaces": true,
+        "editor.indentSize": 3,
+        "editor.rulers": [
+            132
+        ]
+    },
+    "[FortranFixedForm]": {
+        "editor.insertSpaces": true,
+        "editor.indentSize": 3,
+        "editor.rulers": [
+            132
+        ]
+    },
+    "fortran.formatting.formatter": "fprettify",
+    "fortran.formatting.path": "/home/adria/miniconda3/bin",
+    "fortran.linter.initialize": true
+}

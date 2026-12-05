@@ -1,0 +1,54 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "compile-main",
+            "type": "shell",
+            "command": "bash",
+            "dependsOn": [
+                "compile-include-files"
+            ],
+            "args": [
+                "-c",
+                // "gfortran -g -Og -fimplicit-none -fcheck=all -fbacktrace -finit-local-zero -Wall -fcheck=bounds main.f90 -o ${workspaceFolder}/builds/main.out"
+                "gfortran -g -O0 -ffpe-trap=invalid,zero,overflow -fimplicit-none -fcheck=all -fbacktrace -finit-real=nan -Wall -fcheck=bounds main.f90 -I${workspaceFolder}/include ${workspaceFolder}/builds/*.o -o ${workspaceFolder}/builds/main.out"
+            ]
+        },
+        {
+            "label": "compile-current",
+            "type": "shell",
+            "command": "bash",
+            "dependsOn": [
+                "compile-include-files"
+            ],
+            "args": [
+                "-c",
+                // "gfortran -g -Og -fimplicit-none -fcheck=all -fbacktrace -finit-local-zero -Wall -fcheck=bounds main.f90 -o ${workspaceFolder}/builds/main.out"
+                "gfortran -g -O0 -ffpe-trap=invalid,zero,overflow -fimplicit-none -fcheck=all -fbacktrace -finit-real=nan -Wall -fcheck=bounds ${fileBasenameNoExtension}.f90 -I${workspaceFolder}/include ${workspaceFolder}/builds/*.o -o ${workspaceFolder}/builds/${fileBasenameNoExtension}.out"
+            ]
+        },
+        {
+            "label": "create-folders",
+            "type": "shell",
+            "command": "mkdir",
+            "args": [
+                "-p",
+                "${workspaceFolder}/builds",
+                "${workspaceFolder}/include"
+            ]
+        },
+        {
+            "label": "compile-include-files",
+            "type": "shell",
+            "command": "./compile-modules.sh",
+            "dependsOn": "create-folders",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            }
+            // "args": [
+            //     "-c",
+            //     "cd ${workspaceFolder} && "
+            // ]
+        },
+    ]
+}
