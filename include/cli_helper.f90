@@ -7,9 +7,8 @@ module cli_helper
    integer, parameter, private :: bk = int8
 
    type :: simulation_config
-      real(dp) :: tau
-      real(dp) :: field_force
-      real(dp) :: hooke_constant
+      real(dp) :: rho_0, alpha, m, temperature
+      integer(ik) :: time_steps
    end type simulation_config
 
 contains
@@ -27,12 +26,16 @@ contains
          call get_command_argument(k, arg)
          trimmed_arg = trim(arg)
 
-         if (trimmed_arg == '--tau' .or. trimmed_arg == '-t') then
-            call read_real_arg(k, n_args, 'tau', conf%tau)
-         else if (trimmed_arg == '--hooke-constant' .or. trimmed_arg == '-k') then
-            call read_real_arg(k, n_args, 'hooke-constant', conf%hooke_constant)
-         else if (trimmed_arg == '--field-force' .or. trimmed_arg == '-f') then
-            call read_real_arg(k, n_args, 'field-force', conf%field_force)
+         if (trimmed_arg == '--rho-0' .or. trimmed_arg == '-r0') then
+            call read_real_arg(k, n_args, 'rho_0', conf%rho_0)
+         else if (trimmed_arg == '--alpha' .or. trimmed_arg == '-a') then
+            call read_real_arg(k, n_args, 'alpha', conf%alpha)
+         else if (trimmed_arg == '--magnetization' .or. trimmed_arg == '-m') then
+            call read_real_arg(k, n_args, 'magnetization', conf%m)
+         else if (trimmed_arg == '--temperature' .or. trimmed_arg == '-T') then
+            call read_real_arg(k, n_args, 'temperature', conf%temperature)
+         else if (trimmed_arg == '--time-steps' .or. trimmed_arg == '-t') then
+            call read_integer_arg(k, n_args, 'time_steps', conf%time_steps)
          end if
          ! else if (trimmed_arg == '--phi' .or. trimmed_arg == '-p') then
          !    call read_real_arg(k, n_args, 'phi', config%phi)

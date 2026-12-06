@@ -1,0 +1,12 @@
+{
+  "incremental_sync": true,
+  "lowercase_intrinsics": true,
+  "hover_signature": true,
+  "use_signature_help": true,
+  "excl_paths": ["tests/**", "tools/**"],
+  "excl_suffixes": ["_skip.f90"],
+  "include_dirs": ["include/**", "."],
+  "pp_suffixes": [".f90", ".h"],
+  "pp_defs": { "HAVE_HDF5": "", "MPI_Comm": "integer" }
+  
+}

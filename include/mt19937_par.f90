@@ -20,7 +20,10 @@ module mt19937_par
    contains
       procedure :: sgrnd
       procedure :: init_genrand
-      procedure :: grnd
+      ! Las tres variantes, con nombres descriptivos del intervalo:
+      procedure :: grnd_0_1_closed      ! [0, 1]   (Matsumoto genrand_real1)
+      procedure :: grnd_0_1_half_open   ! [0, 1)   (Matsumoto genrand_real2)
+      procedure :: grnd_0_1_open        ! (0, 1)   (Matsumoto genrand_real3)
    end type mt19937_state
 
 contains
@@ -55,12 +58,14 @@ contains
    end subroutine init_genrand
 
 !=========================================================
-   function grnd(this) result(r)
+   !> Avanza el estado MT19937 y devuelve el siguiente entero
+   !> temperizado de 32 bits. El valor se interpreta como no-signado
+   !> en [0, 2^32-1] aunque se almacene en un integer con signo
+   !> (de ahí la corrección posterior con "if (y < 0)").
+   function next_uint32(this) result(y)
       class(mt19937_state), intent(inout) :: this
-      real(dp) :: r
-
-      integer, parameter :: mag01(0:1) = (/ 0, mata /)
       integer :: y, kk
+      integer, parameter :: mag01(0:1) = (/ 0, mata /)
 
       if (this%mti >= n) then
          if (this%mti == n1) then
@@ -97,19 +102,62 @@ contains
       y = ieor(y, iand(ishft(y, 7),  tmaskb))
       y = ieor(y, iand(ishft(y, 15), tmaskc))
       y = ieor(y, ishft(y, -18))
-      ! Generate random number on [0,1]-real-interval
-      ! if (y < 0) then
-      !    r = (dble(y) + 2.0d0**32) / (2.0d0**32 - 1.0d0)
-      ! else
-      !    r = dble(y) / (2.0d0**32 - 1.0d0)
-      ! end if
+   end function next_uint32
 
-      ! generates random number on [0,1)-real-interval
+!=========================================================
+   !> Real pseudoaleatorio uniforme en [0, 1]  (AMBOS extremos incluidos).
+   !> Equivale a genrand_real1() de Matsumoto.
+   !> Contiene 2^32 valores equiprobables.
+   function grnd_0_1_closed(this) result(r)
+      class(mt19937_state), intent(inout) :: this
+      real(dp) :: r
+      integer  :: y
+
+      y = next_uint32(this)
+
+      if (y < 0) then
+         r = (dble(y) + 2.0d0**32) / (2.0d0**32 - 1.0d0)
+      else
+         r = dble(y) / (2.0d0**32 - 1.0d0)
+      end if
+   end function grnd_0_1_closed
+
+!=========================================================
+   !> Real pseudoaleatorio uniforme en [0, 1)  (0 incluido, 1 excluido).
+   !> Equivale a genrand_real2() de Matsumoto.
+   !> Máximo alcanzable: 1 - 2^-32.
+   function grnd_0_1_half_open(this) result(r)
+      class(mt19937_state), intent(inout) :: this
+      real(dp) :: r
+      integer  :: y
+
+      y = next_uint32(this)
+
       if (y < 0) then
          r = (dble(y) + 2.0d0**32) / 2.0d0**32
       else
          r = dble(y) / 2.0d0**32
       end if
-   end function grnd
+   end function grnd_0_1_half_open
+
+!=========================================================
+   !> Real pseudoaleatorio uniforme en (0, 1)  (AMBOS extremos excluidos).
+   !> Equivale a genrand_real3() de Matsumoto.
+   !> Mínimo 2^-33, máximo 1 - 2^-33. El desplazamiento +0.5 evita
+   !> que el resultado sea exactamente 0.0 o 1.0 → seguro para
+   !> log(), 1/x, etc. (no puede producir NaN por esta vía).
+   function grnd_0_1_open(this) result(r)
+      class(mt19937_state), intent(inout) :: this
+      real(dp) :: r
+      integer  :: y
+
+      y = next_uint32(this)
+
+      if (y < 0) then
+         r = (dble(y) + 2.0d0**32 + 0.5d0) / 2.0d0**32
+      else
+         r = (dble(y) + 0.5d0) / 2.0d0**32
+      end if
+   end function grnd_0_1_open
 
 end module mt19937_par
