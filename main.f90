@@ -13,54 +13,92 @@ program main
    integer(ik), parameter :: block_count = city_size/block_size
    logical, dimension(city_size, city_size) :: occuppied
    integer(ik), dimension(4, 2) :: directions = reshape([1_ik, 0_ik, -1_ik, 0_ik, 0_ik, 1_ik, 0_ik, -1_ik], [4, 2])
-   integer(ik), dimension(2) :: next_position, direction
+   integer(ik), dimension(2) :: next_position, direction, selected_position
+   integer(ik), dimension(:, :), allocatable :: positions
    real(dp) :: gain, probability
    type(simulation_config) :: config
    type(mt19937_state) :: state
-   integer(ik) :: i, j, t
-
+   integer(ik) :: i, j, t, n, occuppied_count, selected_index
    config = parse_arguments()
-   write (*, *) "Hello, world!"
 
+   occuppied_count = int(config%rho_0*city_size*city_size, ik)
+   allocate (positions(occuppied_count, 2))
    call state%init_genrand(12345 + config%seed)
-
+   occuppied(:, :) = .false.
    ! init city with rho_0 density
-   do i = 1, city_size
-      do j = 1, city_size
-         occuppied(i, j) = (state%grnd_0_1_closed() < config%rho_0)
+   do i = 1, occuppied_count
+      do
+         selected_position(:) = (/int(state%grnd_0_1_half_open()*city_size, ik) + 1_ik, &
+                                  int(state%grnd_0_1_half_open()*city_size, ik) + 1_ik/)
+
+         if (.not. occuppied(selected_position(1), selected_position(2))) then
+            occuppied(selected_position(1), selected_position(2)) = .true.
+            positions(i, 1) = selected_position(1)
+            positions(i, 2) = selected_position(2)
+            exit
+         end if
       end do
    end do
-
+   write (*, *) 'Generated ', count(occuppied), ' occupied cells'
    do t = 1, config%time_steps
       ! write(*, *) "Time step: ", t
-      do i = 1, city_size
-         do j = 1, city_size
-            if (occuppied(i, j)) then
-               ! try to move particle at (i, j)
-               direction(:) = directions(int(state%grnd_0_1_half_open()*4._dp, ik) + 1_ik, :)
-               next_position(:) = (/i, j/) + direction(:)
-               next_position(:) = modulo(next_position(:) - 1_ik, city_size) + 1_ik
-               if (occuppied(next_position(1), next_position(2))) then
-                  cycle
-               end if
+      do n = 1, occuppied_count
+         selected_index = int(state%grnd_0_1_half_open()*occuppied_count, ik) + 1_ik
+         selected_position(:) = positions(selected_index, :)
 
-               gain = gain_function(occuppied, (/i, j/), next_position, config)
-               probability = 1._dp/(1._dp + exp(-gain/config%temperature))
-               if (state%grnd_0_1_closed() < probability) then
-                  ! move particle
-                  occuppied(next_position(1), next_position(2)) = .true.
-                  occuppied(i, j) = .false.
-               end if
+         ! try to move particle at (i, j)
+         direction(:) = directions(int(state%grnd_0_1_half_open()*4._dp, ik) + 1_ik, :)
+         next_position(:) = selected_position(:) + direction(:)
+         next_position(:) = modulo(next_position(:) - 1_ik, city_size) + 1_ik
+         if (occuppied(next_position(1), next_position(2))) then
+            cycle
+         end if
 
-            end if
-         end do
+         gain = gain_function(occuppied, selected_position, next_position, config)
+         probability = 1._dp/(1._dp + exp(-gain/config%temperature))
+         if (state%grnd_0_1_closed() < probability) then
+            ! move particle
+            positions(selected_index, :) = next_position(:)
+            occuppied(next_position(1), next_position(2)) = .true.
+            occuppied(selected_position(1), selected_position(2)) = .false.
+         end if
+
       end do
    end do
 
    ! foreach particle try to move to a random direction, calculate probability of moving and perform movement if so
    call print_occupied_cells(occuppied)
+   write (*, *) 'Finished with ', count(occuppied), ' occupied cells'
 
+   deallocate (positions)
 contains
+
+   subroutine compute_block_heterogeneity(occ, H_index)
+      logical, dimension(city_size, city_size), intent(in) :: occ
+      real(dp), intent(out) :: H_index
+
+      real(dp), dimension(block_count, block_count) :: rho_b
+      real(dp) :: mean_rho, var_rho, expected_var
+      integer(ik) :: bx, by
+
+      do bx = 1, block_count
+         do by = 1, block_count
+            rho_b(bx, by) = get_block_density(occ, (/bx, by/))
+         end do
+      end do
+
+      mean_rho = sum(rho_b)/real(block_count*block_count, dp)
+      var_rho = sum((rho_b - mean_rho)**2)/real(block_count*block_count, dp)
+
+      ! Varianza esperada si los bloques fueran muestras binomiales
+      expected_var = mean_rho*(1.0_dp - mean_rho)/real(block_size*block_size, dp)
+
+      if (expected_var > 1e-14_dp) then
+         H_index = var_rho/expected_var
+      else
+         H_index = 1.0_dp
+      end if
+   end subroutine compute_block_heterogeneity
 
    subroutine print_occupied_cells(cells)
       logical, dimension(city_size, city_size), intent(in) :: cells
@@ -96,12 +134,12 @@ contains
          next_block_density_pre = get_block_density(occuppied_cells, next_block_position)
          ! only matters block involved and after algebra, gain function can be expressed as following
          ! G = u(rho_b') + alpha u(rho_a') - (u(rho_a) + alpha u(rho_b))
-         n_inv = 1.0_dp / real(block_size*block_size, dp)
+         n_inv = 1.0_dp/real(block_size*block_size, dp)
 
-         retval = utility_function(next_block_density_pre+n_inv, conf%rho_0, conf%m) &
-               + conf%alpha * utility_function(actual_block_density_pre+n_inv, conf%rho_0, conf%m) &
-               - utility_function(actual_block_density_pre, conf%rho_0, conf%m) &
-               - conf%alpha * utility_function(next_block_density_pre, conf%rho_0, conf%m)
+         retval = utility_function(next_block_density_pre + n_inv, conf%rho_0, conf%m) &
+                  + conf%alpha*utility_function(actual_block_density_pre - n_inv, conf%rho_0, conf%m) &
+                  - utility_function(actual_block_density_pre, conf%rho_0, conf%m) &
+                  - conf%alpha*utility_function(next_block_density_pre, conf%rho_0, conf%m)
       else
          retval = 0._dp
       end if
