@@ -19,11 +19,10 @@ program main
    type(mt19937_state) :: state
    integer(ik) :: i, j, t
 
-   
    config = parse_arguments()
-   write(*, *) "Hello, world!"
-   
-   call state%init_genrand(12345)
+   write (*, *) "Hello, world!"
+
+   call state%init_genrand(12345 + config%seed)
 
    ! init city with rho_0 density
    do i = 1, city_size
@@ -38,9 +37,9 @@ program main
          do j = 1, city_size
             if (occuppied(i, j)) then
                ! try to move particle at (i, j)
-               direction = directions(int(state%grnd_0_1_half_open()*4._dp, ik)+1_ik, :)
+               direction(:) = directions(int(state%grnd_0_1_half_open()*4._dp, ik) + 1_ik, :)
                next_position(:) = (/i, j/) + direction(:)
-               next_position(:) = mod(next_position(:) - 1_ik, city_size) + 1_ik
+               next_position(:) = modulo(next_position(:) - 1_ik, city_size) + 1_ik
                if (occuppied(next_position(1), next_position(2))) then
                   cycle
                end if
@@ -58,20 +57,34 @@ program main
       end do
    end do
 
-   
-
    ! foreach particle try to move to a random direction, calculate probability of moving and perform movement if so
-   
-
+   call print_occupied_cells(occuppied)
 
 contains
+
+   subroutine print_occupied_cells(cells)
+      logical, dimension(city_size, city_size), intent(in) :: cells
+      integer(ik) :: i, j
+
+      do i = 1, city_size
+         do j = 1, city_size
+            if (cells(i, j)) then
+               write (*, '(A)', advance='no') 'X'
+            else
+               write (*, '(A)', advance='no') '.'
+            end if
+         end do
+         write (*, *)
+      end do
+
+   end subroutine print_occupied_cells
 
    real(dp) function gain_function(occuppied_cells, actual_position, next_position, conf) result(retval)
       logical, dimension(city_size, city_size), intent(in) :: occuppied_cells
       integer(ik), dimension(2), intent(in) :: actual_position, next_position
       integer(ik), dimension(2) :: actual_block_position, next_block_position, block_position_diff
       type(simulation_config), intent(in) :: conf
-      real(dp) :: actual_block_density_pre, next_block_density_pre
+      real(dp) :: actual_block_density_pre, next_block_density_pre, n_inv
 
       ! calculate density per block
       ! if it changes block, calculate gain, else gain is zero
@@ -83,10 +96,12 @@ contains
          next_block_density_pre = get_block_density(occuppied_cells, next_block_position)
          ! only matters block involved and after algebra, gain function can be expressed as following
          ! G = u(rho_b') + alpha u(rho_a') - (u(rho_a) + alpha u(rho_b))
-         retval = utility_function(next_block_density_pre, conf%rho_0, conf%m) + &
-                  conf%alpha * utility_function(actual_block_density_pre, conf%rho_0, conf%m) - &
-                  (utility_function(actual_block_density_pre, conf%rho_0, conf%m) + &
-                  conf%alpha * utility_function(next_block_density_pre, conf%rho_0, conf%m))
+         n_inv = 1.0_dp / real(block_size*block_size, dp)
+
+         retval = utility_function(next_block_density_pre+n_inv, conf%rho_0, conf%m) &
+               + conf%alpha * utility_function(actual_block_density_pre+n_inv, conf%rho_0, conf%m) &
+               - utility_function(actual_block_density_pre, conf%rho_0, conf%m) &
+               - conf%alpha * utility_function(next_block_density_pre, conf%rho_0, conf%m)
       else
          retval = 0._dp
       end if
@@ -97,8 +112,8 @@ contains
       logical, dimension(city_size, city_size), intent(in) :: cells
       integer(ik), dimension(2), intent(in) :: block_position
 
-      density = count(cells(block_size*(block_position(1)-1)+1:block_size*(block_position(1)), &
-                      block_size*(block_position(2)-1)+1:block_size*(block_position(2)))) / real(block_size*block_size, dp)
+      density = count(cells(block_size*(block_position(1) - 1) + 1:block_size*(block_position(1)), &
+                            block_size*(block_position(2) - 1) + 1:block_size*(block_position(2))))/real(block_size*block_size, dp)
 
    end function get_block_density
 
@@ -142,6 +157,4 @@ contains
 
    end function utility_function
 
-
-   
 end program main
