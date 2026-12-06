@@ -8,7 +8,7 @@ module cli_helper
 
    type :: simulation_config
       real(dp) :: rho_0, alpha, m, temperature
-      integer(ik) :: time_steps, seed
+      integer(ik) :: time_steps, seed_count
    end type simulation_config
 
 contains
@@ -37,7 +37,7 @@ contains
          else if (trimmed_arg == '--time-steps' .or. trimmed_arg == '-t') then
             call read_integer_arg(k, n_args, 'time_steps', conf%time_steps)
          else if (trimmed_arg == '--seed' .or. trimmed_arg == '-s') then
-            call read_integer_arg(k, n_args, 'seed', conf%seed)
+            call read_integer_arg(k, n_args, 'seed', conf%seed_count)
          end if
          ! else if (trimmed_arg == '--phi' .or. trimmed_arg == '-p') then
          !    call read_real_arg(k, n_args, 'phi', config%phi)
