@@ -95,8 +95,20 @@ contains
             if (occ(next_position(1), next_position(2))) cycle
 
             gain        = gain_function(occ, selected_position, next_position, conf)
-            probability = 1._dp/(1._dp + exp(-gain/conf%temperature))
-            if (state%grnd_0_1_closed() < probability) then
+            
+            if (conf%temperature > 0.0_dp) then
+               probability = 1._dp/(1._dp + exp(-gain/conf%temperature))
+            else if (abs(gain) < 1.0e-10_dp) then
+               probability = 0.5_dp
+            else if (gain > 0.0_dp) then
+               probability = 1.0_dp
+            else
+               probability = 0.0_dp
+            end if
+
+            if (probability == 0.0_dp) cycle
+
+            if (probability == 1.0_dp .or. state%grnd_0_1_half_open() < probability) then
                positions(selected_index, :) = next_position(:)
                occ(next_position(1), next_position(2)) = .true.
                occ(selected_position(1), selected_position(2)) = .false.
