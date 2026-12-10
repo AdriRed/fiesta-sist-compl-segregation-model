@@ -1,14 +1,12 @@
-! claude written code where performance is improved by a x3 factor.
 program main
-   use iso_fortran_env, only: int8, int32, real64
+   use iso_fortran_env, only: int8, int32, int64, real64
    use omp_lib
    use cli_helper
-   use mt19937_par
+   use xoshiro256
    implicit none
 
    integer, parameter :: dp = real64
    integer, parameter :: ik = int32
-   integer, parameter :: i8 = selected_int_kind(18)
    integer, parameter :: n_metrics = 6
 
    integer(ik), parameter :: city_size   = 60_ik
@@ -62,29 +60,37 @@ contains
       logical,     dimension(city_size, city_size) :: occ
       integer(ik), dimension(4, 2)                 :: dirs
       integer(ik), dimension(:, :), allocatable    :: positions
-      integer(ik), dimension(2) :: selected_position
+      integer(ik), dimension(2) :: selected_position, direction, next_position
       integer(ik) :: i, t, n, selected_index
-      real(dp)    :: probability
-      type(mt19937_state) :: state
-      integer(ik) :: cnt(block_count, block_count), na, nb, bx, by
+      real(dp)    :: gain, probability
+      type(rng_t) :: rng
+      integer(int64) :: master
+      integer(ik) :: j
+      integer(ik) :: cnt(block_count, block_count), na, nb, ax, ay, bx, by
       real(dp)    :: ptab(0:block_cells, 0:block_cells), p_same
       integer, parameter :: ns = city_size*city_size
       logical(1)  :: o(0:ns-1)
       integer(ik) :: nbr(0:3, 0:ns-1), blk(0:ns-1), c1(0:block_count*block_count-1)
       integer(ik), allocatable :: pos(:)
       integer(ik) :: x, y, a, b, ka, kb, k
-      integer(i8) :: rs, r
-
+      
       dirs = reshape([1_ik, 0_ik, -1_ik, 0_ik, 0_ik, 1_ik, 0_ik, -1_ik], [4, 2])
-      call state%init_genrand(12345 + seed_id)
+      ! semilla distinta para cada punto (T, rho_0, alpha)
+      master = nint(conf%temperature*1000, int64)*100000000_int64 &
+             + nint(conf%rho_0*1000, int64)*10000_int64 &
+             + nint(conf%alpha*1000, int64)
+      call rng%seed(master)
+      do j = 2, seed_id
+         call rng%jump()   ! cada realizacion, su propio tramo
+      end do
 
       allocate(positions(occ_count, 2))
       occ = .false.
 
       do i = 1, occ_count
          do
-            selected_position(:) = (/int(state%grnd_0_1_half_open()*city_size, ik) + 1_ik, &
-                                     int(state%grnd_0_1_half_open()*city_size, ik) + 1_ik/)
+            selected_position(:) = (/int(rng%uniform()*city_size, ik) + 1_ik, &
+                                     int(rng%uniform()*city_size, ik) + 1_ik/)
             if (.not. occ(selected_position(1), selected_position(2))) then
                occ(selected_position(1), selected_position(2)) = .true.
                positions(i, 1) = selected_position(1)
@@ -123,14 +129,10 @@ contains
       do i = 1, occ_count
          pos(i-1) = positions(i,1)-1 + city_size*(positions(i,2)-1)
       end do
-      rs = 88172645463325252_i8 + 7919_i8*seed_id
 
       do t = 1, conf%time_steps
          do n = 1, occ_count
-            ! xorshift64
-            rs = ieor(rs, ishft(rs, 13)); rs = ieor(rs, ishft(rs, -7)); rs = ieor(rs, ishft(rs, 17))
-            r = ishft(rs, -32)
-            k = int(ishft(r*(4_i8*occ_count), -32), ik)
+            k = int(rng%uniform()*(4*occ_count), ik)
             selected_index = k/4
             a = pos(selected_index)
             b = nbr(iand(k,3), a)
@@ -141,8 +143,7 @@ contains
             else
                probability = ptab(c1(ka), c1(kb))
             end if
-            rs = ieor(rs, ishft(rs, 13)); rs = ieor(rs, ishft(rs, -7)); rs = ieor(rs, ishft(rs, 17))
-            if (real(ishft(rs, -11), dp)*2.0_dp**(-53) < probability) then
+            if (rng%uniform() < probability) then
                pos(selected_index) = b
                o(b) = .true.
                o(a) = .false.
