@@ -8,7 +8,8 @@ module cli_helper
 
    type :: simulation_config
       real(dp) :: rho_0, alpha, m, temperature
-      integer(ik) :: time_steps, seed_count
+      integer(ik) :: time_steps, seed_count, city_size, block_size
+      character(len=256) :: output_folder
    end type simulation_config
 
 contains
@@ -38,6 +39,12 @@ contains
             call read_integer_arg(k, n_args, 'time_steps', conf%time_steps)
          else if (trimmed_arg == '--seed' .or. trimmed_arg == '-s') then
             call read_integer_arg(k, n_args, 'seed', conf%seed_count)
+         else if (trimmed_arg == '--city-size' .or. trimmed_arg == '-cs') then
+            call read_integer_arg(k, n_args, 'city_size', conf%city_size)
+         else if (trimmed_arg == '--block-size' .or. trimmed_arg == '-bs') then
+            call read_integer_arg(k, n_args, 'block_size', conf%block_size)
+         else if (trimmed_arg == '--output-folder' .or. trimmed_arg == '-o') then
+            call read_character_arg(k, n_args, 'output_folder', conf%output_folder)
          end if
          ! else if (trimmed_arg == '--phi' .or. trimmed_arg == '-p') then
          !    call read_real_arg(k, n_args, 'phi', config%phi)
@@ -78,5 +85,16 @@ contains
       read(arg, *, iostat=io) value
       if (io /= 0) call argument_error('Valor inválido para ' // arg_name)
    end subroutine read_integer_arg
+
+   subroutine read_character_arg(i, n_args, arg_name, value)
+      integer, intent(inout) :: i
+      integer, intent(in) :: n_args
+      character(*), intent(in) :: arg_name
+      character(len=256), intent(out) :: value
+
+      i = i + 1
+      if (i > n_args) call argument_error('Falta valor para ' // arg_name)
+      call get_command_argument(i, value)
+   end subroutine read_character_arg
 
 end module cli_helper
