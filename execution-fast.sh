@@ -2,7 +2,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-CITYSIZE=60
+CITYSIZE=30
 BLOCKSIZE=10
 THREADS=8
 PARALLEL_JOBS=$(( $(nproc) / THREADS ))
@@ -15,7 +15,7 @@ mkdir -p "$FOLDER"
 
 export OMP_NUM_THREADS="$THREADS"
 
-TEMP=(0. 0.2 0.4 0.6 0.8 1.0)
+TEMP=(0.6 0.8 1.0)
 
 VALUES=(
   0.05 0.075 0.1 0.125 0.15 0.175 0.2 0.225
