@@ -60,7 +60,7 @@ contains
       do y = 1, size(occ, 2)
          do x = 1, size(occ, 1)
             if (occ(x, y)) then
-               write(unit, '(I0, I0)') x, y
+               write(unit, '(I0, A,  I0)') x, ' ', y
             end if
          end do
       end do
@@ -200,7 +200,7 @@ contains
 
          if (mod(t, 100_ik) == 0_ik) then
             write(filename, '(I0)') t
-            call write_city_positions(10+seed_id, occ, 'data/visualizer/city_positions_seed-t='//trim(filename)//'.txt')
+            call write_city_positions(10+seed_id, occ, './data/visualizer/city_positions_seed-t='//trim(filename)//'.txt')
          end if
 
       end do
