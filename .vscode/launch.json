@@ -26,6 +26,7 @@
             "type": "cppdbg",
             "request": "launch",
             "program": "${workspaceFolder}/builds/${fileBasenameNoExtension}.out",
+            "args": ["-T 0.2 -r0 0.2 -a 0.8 -m 0.8 -s 1 -t 10000 -cs 60 -bs 10 -o \"data\""],
             "stopAtEntry": false,
             "cwd": "${workspaceFolder}",
             "environment": [],
